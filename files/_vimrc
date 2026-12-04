@@ -76,66 +76,82 @@ elseif ($TERM == 'gnome-256color')
 	set ttymouse=xterm2
 endif
 
+" CtrlP
+let g:ctrlp_clear_cache_on_exit = 0
+let g:ctrlp_show_hidden = 1
+let g:ctrlp_working_path_mode = ''
+let g:ctrlp_extensions = ['quickfix', 'buffertag', 'tag']
+" TODO: Re-enable once python3 compatibility issue is fixed
+"let g:ctrlp_match_func = {'match': 'matcher#cmatch'}
+let g:ctrlp_user_command = {
+\	'types': {
+\		1: ['.git', 'git ls-files %s -co --exclude-standard'],
+\		2: ['.hg', 'hg --cwd %s locate -I .'],
+\	},
+\	'fallback': 'find %s -type f'
+\}
+let g:ctrlp_lazy_update = 100
 
-" Native macos version of vim (/usr/bin/vi*) reports itself as the UNIX
-" version of vim but not the mac version, unlike brew and macvim.
-let g:macos_native = has('unix') && !has('macunix') && 'darwin' ==? substitute(system('uname'), '\n', '', '')
+" vim-autoformat
+noremap <F3> :Autoformat<CR>
 
-runtime autoload/plug.vim
-if exists("*plug#begin")
+" YouCompleteMe
+nnoremap <leader>gl :YcmCompleter GoToDeclaration<CR>
+nnoremap <leader>gf :YcmCompleter GoToDefinition<CR>
+nnoremap <leader>gg :YcmCompleter GoTo<CR>
 
-	call plug#begin('~/.vim/plugged')
+" vim-go
+let g:go_search_bin_path_first = 0 " prefer system go tools
 
-	Plug 'ctrlpvim/ctrlp.vim'
-	let g:ctrlp_clear_cache_on_exit = 0
-	let g:ctrlp_show_hidden = 1
-	let g:ctrlp_working_path_mode = ''
-	let g:ctrlp_extensions = ['quickfix', 'buffertag', 'tag']
-	" TODO: Re-enable once python3 compatibility issue is fixed
-	"let g:ctrlp_match_func = {'match': 'matcher#cmatch'}
-	let g:ctrlp_user_command = {
-	\	'types': {
-	\		1: ['.git', 'git ls-files %s -co --exclude-standard'],
-	\		2: ['.hg', 'hg --cwd %s locate -I .'],
-	\	},
-	\	'fallback': 'find %s -type f'
-	\}
-	let g:ctrlp_lazy_update = 100
-
-	" TODO: Re-enable once python3 compatibility issue is fixed
-	" Plug 'JazzCore/ctrlp-cmatcher', {'do': './install.sh'}
-
-	" The native version vim seems to be incompatible with YCM
-	" https://github.com/Valloric/YouCompleteMe/issues/3271
-	" Don't use the plugin in running the native vim
-	if ! g:macos_native
-		if !has('python3')
-			Plug 'Valloric/YouCompleteMe', { 'do': './install.py --clang-completer --java-completer --go-completer --system-libclang', 'branch': 'legacy-py2' }
-		else
-			Plug 'Valloric/YouCompleteMe', { 'do': './install.py --clang-completer --java-completer --go-completer --system-libclang' }
-		endif
+" Minpac
+function! PackInit() abort
+	if empty(globpath(&packpath, 'pack/*/opt/minpac/autoload/minpac.vim', 1))
+		echohl WarningMsg
+		echom 'minpac is missing. Run :PackBootstrap first.'
+		echohl None
+		return 0
 	endif
-	Plug 'junegunn/fzf.vim'
 
+	packadd minpac
+	call minpac#init()
+	" minpac manages itself
+	call minpac#add('k-takata/minpac', {'type': 'opt'})
 
-	Plug 'Chiel92/vim-autoformat'
-	noremap <F3> :Autoformat<CR>
+	" packages, sorted in lexicographical, case-insensitive order of the package name, ignoring
+	" github username
+	call minpac#add('ctrlpvim/ctrlp.vim')
+	" TODO: Re-enable once python3 compatibility issue is fixed
+	" call minpac#add('JazzCore/ctrlp-cmatcher', {'do': '!./install.sh'})
+	call minpac#add('junegunn/fzf.vim')
+	call minpac#add('Chiel92/vim-autoformat')
+	call minpac#add('nvie/vim-flake8')
+	call minpac#add('tpope/vim-fugitive')
+	call minpac#add('airblade/vim-gitgutter')
+	call minpac#add('fatih/vim-go')
+	call minpac#add('wojtekmach/vim-rename')
+	call minpac#add('shaoran/vim-ruff')
+	call minpac#add('hashivim/vim-terraform')
+	call minpac#add('nkouevda/vim-thrift')
+	call minpac#add('Valloric/YouCompleteMe', {'do': '!./install.py --clang-completer --java-completer --go-completer'})
+	return 1
+endfunction
 
-	Plug 'nvie/vim-flake8'
-	Plug 'tpope/vim-fugitive'
-	Plug 'airblade/vim-gitgutter'
-	Plug 'fatih/vim-go', { 'do': ':GoUpdateBinaries' }
-	Plug 'wojtekmach/vim-rename'
-	Plug 'shaoran/vim-ruff'
-	Plug 'hashivim/vim-terraform'
-	Plug 'nkouevda/vim-thrift'
-	call plug#end()
-endif
+function! s:PackBootstrap() abort
+	let l:root = get(split(&packpath, ','), 0, '')
+	if empty(l:root)
+		echoerr 'PackBootstrap needs a directory in packpath.'
+		return
+	endif
+	let l:dir = l:root . '/pack/minpac/opt/minpac'
+	if filereadable(l:dir . '/autoload/minpac.vim')
+		echom 'minpac is already installed.'
+		return
+	endif
+	call mkdir(fnamemodify(l:dir, ':h'), 'p')
+	execute '!git clone https://github.com/k-takata/minpac.git ' . shellescape(l:dir, 1)
+endfunction
 
-
-" Enable YouCompleteMe shortcuts it present
-if exists(":Ycm")
-	nnoremap <leader>gl :YcmCompleter GoToDeclaration<CR>
-	nnoremap <leader>gf :YcmCompleter GoToDefinition<CR>
-	nnoremap <leader>gg :YcmCompleter GoToDefinitionElseDeclaration<CR>
-endif
+command! PackBootstrap call s:PackBootstrap()
+command! PackUpdate if PackInit() | call minpac#update() | endif
+command! PackClean if PackInit() | call minpac#clean() | endif
+command! PackStatus if exists('g:minpac#pluglist') || PackInit() | call minpac#status() | endif
